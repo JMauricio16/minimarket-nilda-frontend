@@ -1,0 +1,451 @@
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4 w-100">
+  <div class="flex-grow-1" style="min-width: 220px; max-width: 500px">
+    <input
+      type="text"
+      class="form-control bg-white text-dark"
+      placeholder="Buscar por nombre"
+      [(ngModel)]="searchTerm"
+    />
+  </div>
+
+  <div class="d-flex flex-wrap align-items-center justify-content-md-end gap-2">
+    <div style="min-width: 150px">
+      <select class="form-select bg-white text-dark" [(ngModel)]="selectedCategoria">
+        <option value="">Todas las categorias</option>
+        @for (cat of categorias; track cat.nombre) {
+          <option [value]="cat.nombre">{{ cat.nombre }}</option>
+        }
+      </select>
+    </div>
+
+    <div style="min-width: 150px">
+      <select class="form-select bg-white text-dark" [(ngModel)]="selectedEstado">
+        <option value="">Todos los estados</option>
+        <option value="En Stock">En Stock</option>
+        <option value="Poco Stock">Poco Stock</option>
+        <option value="Agotado">Agotado</option>
+      </select>
+    </div>
+
+    <button type="button" class="btn btn-primary fw-semibold px-3" (click)="abrirModalCrear()">
+      Nuevo Producto
+    </button>
+  </div>
+</div>
+
+@if (successMessage) {
+  <div class="alert alert-success alert-dismissible fade show py-2 small" role="alert">
+    <i class="bi bi-check-circle-fill me-1"></i>
+    {{ successMessage }}
+    <button type="button" class="btn-close" (click)="successMessage = ''"></button>
+  </div>
+}
+
+@if (errorMessage) {
+  <div class="alert alert-danger py-2 px-3 small" role="alert">
+    <i class="bi bi-exclamation-triangle-fill text-danger me-1"></i>
+    <span class="text-danger fw-medium">{{ errorMessage }}</span>
+  </div>
+}
+
+@if (loading) {
+  <div class="text-center py-5">
+    <div class="spinner-border text-primary" role="status"></div>
+    <p class="text-secondary mt-2 small">Cargando inventario...</p>
+  </div>
+} @else {
+  <div class="table-responsive bg-white border">
+    <table class="table table-hover table-striped mb-0 align-middle">
+      <thead class="table-light">
+        <tr>
+          <th class="text-dark">ID</th>
+          <th class="text-dark">Nombre</th>
+          <th class="text-dark">Categoría</th>
+          <th class="text-dark">UD</th>
+          <th class="text-dark">Precio de compra</th>
+          <th class="text-dark">Precio de venta</th>
+          <th class="text-dark">Stock</th>
+          <th></th>
+          <th class="text-dark">Estado</th>
+          <th class="text-center text-dark">Acciones</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (prod of productosFiltrados; track prod.id) {
+          <tr>
+            <td class="text-dark fw-semibold">{{ prod.codigoDisplay }}</td>
+            <td class="text-dark">{{ prod.nombre }}</td>
+            <td class="text-dark">{{ prod.categoriaNombre }}</td>
+            <td class="text-dark">{{ prod.ud }}</td>
+            <td class="text-dark">S/.{{ prod.precioCompra | number: '1.2-2' }}</td>
+            <td class="text-dark">S/.{{ prod.precioVenta | number: '1.2-2' }}</td>
+            <td class="text-dark">{{ prod.stock }} {{ prod.ud }}</td>
+            <td>
+              <button
+                type="button"
+                class="btn btn-sm btn-success border-0 px-3"
+                (click)="abrirModalStock(prod)"
+                title="Agregar stock"
+              >
+                Agregar Stock
+              </button>
+            </td>
+            <td class="text-dark">
+              @if (prod.estado === 'Agotado') {
+                <span class="text-danger fw-semibold">{{ prod.estado }}</span>
+              } @else {
+                <span>{{ prod.estado }}</span>
+              }
+            </td>
+            <td class="text-center">
+              <div class="d-inline-flex gap-2">
+                <button
+                  type="button"
+                  class="btn btn-sm btn-outline-secondary border-0"
+                  (click)="abrirModalEditar(prod)"
+                  title="Editar producto"
+                >
+                  <i class="bi bi-pencil"></i>
+                </button>
+                <button
+                  type="button"
+                  class="btn btn-sm btn-outline-danger border-0"
+                  (click)="abrirModalEliminar(prod)"
+                  title="Eliminar producto"
+                >
+                  <i class="bi bi-trash"></i>
+                </button>
+              </div>
+            </td>
+          </tr>
+        } @empty {
+          <tr>
+            <td colspan="10" class="text-center text-secondary py-4">
+              No se encontraron productos.
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+}
+
+<!-- MODAL 1: CREAR / ACTUALIZAR PRODUCTO -->
+@if (showFormModal) {
+  <div class="modal fade show d-block" tabindex="-1" style="background-color: rgba(0, 0, 0, 0.45)">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content bg-white text-dark border">
+        <div class="modal-header bg-white border-bottom">
+          <h5 class="modal-title fw-bold text-dark">
+            {{ isEditing ? 'Editar Producto' : 'Nuevo Producto' }}
+          </h5>
+          <button
+            type="button"
+            class="btn-close"
+            (click)="cerrarModalForm()"
+            [disabled]="saving"
+          ></button>
+        </div>
+
+        <form (ngSubmit)="guardarProducto()">
+          <div class="modal-body">
+            @if (formError) {
+              <div class="alert alert-danger py-2 px-3 small mb-3" role="alert">
+                <i class="bi bi-exclamation-triangle-fill text-danger me-1"></i>
+                <span class="text-danger fw-medium">{{ formError }}</span>
+              </div>
+            }
+
+            <div class="mb-3">
+              <label class="form-label small fw-semibold text-dark mb-1"
+                >Nombre del producto:</label
+              >
+              <input
+                type="text"
+                class="form-control bg-white text-dark"
+                name="nombre"
+                [(ngModel)]="formData.nombre"
+                placeholder="Ej. Arroz Costeño 1kg"
+                required
+                [disabled]="saving"
+              />
+            </div>
+
+            <div class="row g-3 mb-3">
+              <div class="col-sm-6">
+                <label class="form-label small fw-semibold text-dark mb-1">Categoría:</label>
+                <select
+                  class="form-select bg-white text-dark"
+                  name="idCategoria"
+                  [(ngModel)]="formData.idCategoria"
+                  [disabled]="saving"
+                >
+                  @for (cat of categorias; track cat.nombre) {
+                    <option [value]="cat.id ?? cat.idCategoria ?? cat.nombre">
+                      {{ cat.nombre }}
+                    </option>
+                  }
+                </select>
+              </div>
+
+              <div class="col-sm-6">
+                <label class="form-label small fw-semibold text-dark mb-1">Unidad de Medida:</label>
+                <select
+                  class="form-select bg-white text-dark"
+                  name="idUnidad"
+                  [(ngModel)]="formData.idUnidad"
+                  [disabled]="saving"
+                >
+                  <option value="">Selecciona unidad</option>
+                  @for (u of unidadesMedida; track u.abreviatura) {
+                    <option [value]="u.idUnidad ?? u.id">
+                      {{ u.abreviatura }} - {{ u.nombre }}
+                    </option>
+                  }
+                </select>
+              </div>
+            </div>
+
+            <div class="row g-3 mb-3">
+              <div class="col-sm-6">
+                <label class="form-label small fw-semibold text-dark mb-1">Precio de compra:</label>
+                <div class="input-group">
+                  <span class="input-group-text bg-white text-dark">S/.</span>
+                  <input
+                    type="number"
+                    step="0.01"
+                    min="0"
+                    class="form-control bg-white text-dark"
+                    name="precioCompra"
+                    [(ngModel)]="formData.precioCompra"
+                    placeholder="3.50"
+                    required
+                    [disabled]="saving"
+                  />
+                </div>
+              </div>
+
+              <div class="col-sm-6">
+                <label class="form-label small fw-semibold text-dark mb-1">Precio de venta:</label>
+                <div class="input-group">
+                  <span class="input-group-text bg-white text-dark">S/.</span>
+                  <input
+                    type="number"
+                    step="0.01"
+                    min="0"
+                    class="form-control bg-white text-dark"
+                    name="precioVenta"
+                    [(ngModel)]="formData.precioVenta"
+                    placeholder="4.50"
+                    required
+                    [disabled]="saving"
+                  />
+                </div>
+              </div>
+            </div>
+
+            @if (!isEditing) {
+              <div class="mb-2" style="max-width: 220px">
+                <label class="form-label small fw-semibold text-dark mb-1">Stock inicial:</label>
+                <input
+                  type="number"
+                  step="1"
+                  min="0"
+                  class="form-control bg-white text-dark"
+                  name="stock"
+                  [(ngModel)]="formData.stock"
+                  placeholder="10"
+                  required
+                  [disabled]="saving"
+                />
+              </div>
+            } @else {
+              <div class="mb-2" style="max-width: 220px">
+                <label class="form-label small fw-semibold text-dark mb-1">Stock actual:</label>
+                <input
+                  type="text"
+                  class="form-control bg-light text-secondary"
+                  [value]="formData.stock + ' ' + getUnidadAbreviatura(formData.idUnidad)"
+                  readonly
+                  disabled
+                />
+              </div>
+              <div class="form-text text-secondary small">
+                Para modificar el stock usa el botón "Agregar Stock".
+              </div>
+            }
+          </div>
+
+          <div class="modal-footer bg-white border-top">
+            <button
+              type="button"
+              class="btn btn-outline-secondary"
+              (click)="cerrarModalForm()"
+              [disabled]="saving"
+            >
+              Cancelar
+            </button>
+            <button type="submit" class="btn btn-primary fw-semibold" [disabled]="saving">
+              @if (saving) {
+                <span class="spinner-border spinner-border-sm me-1"></span>
+                Guardando...
+              } @else {
+                Guardar
+              }
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+}
+
+<!-- MODAL 3: AGREGAR STOCK (ENTRADA DE INVENTARIO) -->
+@if (showStockModal && productoStockTarget) {
+  <div class="modal fade show d-block" tabindex="-1" style="background-color: rgba(0, 0, 0, 0.45)">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content bg-white text-dark border">
+        <div class="modal-header bg-white border-bottom">
+          <h5 class="modal-title fw-bold text-dark">Agregar Stock</h5>
+          <button
+            type="button"
+            class="btn-close"
+            (click)="cerrarModalStock()"
+            [disabled]="savingStock"
+          ></button>
+        </div>
+
+        <form (ngSubmit)="confirmarEntradaStock()">
+          <div class="modal-body">
+            @if (stockError) {
+              <div class="alert alert-danger py-2 px-3 small mb-3" role="alert">
+                <i class="bi bi-exclamation-triangle-fill text-danger me-1"></i>
+                <span class="text-danger fw-medium">{{ stockError }}</span>
+              </div>
+            }
+
+            <div class="p-3 bg-light border rounded small mb-3">
+              <div>
+                <strong>Producto:</strong> {{ productoStockTarget.nombre }} ({{
+                  productoStockTarget.codigoDisplay
+                }})
+              </div>
+              <div>
+                <strong>Stock actual:</strong> {{ productoStockTarget.stock }}
+                {{ productoStockTarget.ud }}
+              </div>
+            </div>
+
+            <div class="mb-3">
+              <label class="form-label small fw-semibold text-dark mb-1">Cantidad a agregar:</label>
+              <input
+                type="number"
+                min="1"
+                step="1"
+                class="form-control bg-white text-dark"
+                name="cantidadStock"
+                [(ngModel)]="stockForm.cantidad"
+                required
+                [disabled]="savingStock"
+              />
+            </div>
+
+            <div class="mb-1">
+              <label class="form-label small fw-semibold text-dark mb-1">Motivo (opcional):</label>
+              <input
+                type="text"
+                class="form-control bg-white text-dark"
+                name="motivoStock"
+                [(ngModel)]="stockForm.motivo"
+                placeholder="Ej. Compra a proveedor"
+                [disabled]="savingStock"
+              />
+            </div>
+          </div>
+
+          <div class="modal-footer bg-white border-top">
+            <button
+              type="button"
+              class="btn btn-outline-secondary"
+              (click)="cerrarModalStock()"
+              [disabled]="savingStock"
+            >
+              Cancelar
+            </button>
+            <button type="submit" class="btn btn-primary fw-semibold" [disabled]="savingStock">
+              @if (savingStock) {
+                <span class="spinner-border spinner-border-sm me-1"></span>
+                Guardando...
+              } @else {
+                Agregar
+              }
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+}
+
+<!-- MODAL 2: CONFIRMAR ELIMINACIÓN -->
+@if (showDeleteModal && productoAEliminar) {
+  <div class="modal fade show d-block" tabindex="-1" style="background-color: rgba(0, 0, 0, 0.45)">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content bg-white text-dark border">
+        <div class="modal-header bg-white border-bottom">
+          <h5 class="modal-title fw-bold text-danger">
+            <i class="bi bi-exclamation-triangle-fill me-1"></i>
+            Confirmar eliminación
+          </h5>
+          <button
+            type="button"
+            class="btn-close"
+            (click)="cerrarModalEliminar()"
+            [disabled]="deleting"
+          ></button>
+        </div>
+
+        <div class="modal-body">
+          @if (deleteError) {
+            <div class="alert alert-danger py-2 px-3 small mb-3" role="alert">
+              <i class="bi bi-exclamation-triangle-fill text-danger me-1"></i>
+              <span class="text-danger fw-medium">{{ deleteError }}</span>
+            </div>
+          }
+
+          <p class="mb-2">
+            ¿Estás seguro de que deseas eliminar el producto
+            <strong>{{ productoAEliminar.nombre }}</strong> ({{ productoAEliminar.codigoDisplay }})?
+          </p>
+          <p class="text-secondary small mb-0">
+            Esta acción no se puede deshacer.
+          </p>
+        </div>
+
+        <div class="modal-footer bg-white border-top">
+          <button
+            type="button"
+            class="btn btn-outline-secondary"
+            (click)="cerrarModalEliminar()"
+            [disabled]="deleting"
+          >
+            Cancelar
+          </button>
+          <button
+            type="button"
+            class="btn btn-danger fw-semibold"
+            (click)="confirmarEliminar()"
+            [disabled]="deleting"
+          >
+            @if (deleting) {
+              <span class="spinner-border spinner-border-sm me-1"></span>
+              Eliminando...
+            } @else {
+              Eliminar
+            }
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+}

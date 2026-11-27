@@ -1,0 +1,203 @@
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-4">
+  <h3 class="fw-bold text-dark mb-0">Reportes de Ventas</h3>
+
+  <button
+    type="button"
+    class="btn btn-primary fw-semibold px-3"
+    (click)="descargarPdf()"
+    [disabled]="loading || downloadingPdf"
+  >
+    @if (downloadingPdf) {
+      <span class="spinner-border spinner-border-sm me-1"></span>
+      Generando PDF...
+    } @else {
+      <i class="bi bi-file-earmark-pdf me-1"></i>
+      Descargar PDF
+    }
+  </button>
+</div>
+
+<!-- Filtros por rango de fechas -->
+<div class="card bg-white text-dark border mb-4">
+  <div class="card-body p-3">
+    <form class="row g-3 align-items-end" (ngSubmit)="buscarVentas()">
+      <div class="col-sm-4 col-md-3">
+        <label class="form-label small fw-semibold text-dark mb-1">Desde:</label>
+        <input
+          type="date"
+          class="form-control bg-white text-dark"
+          name="desde"
+          [(ngModel)]="desde"
+          [disabled]="loading || downloadingPdf"
+        />
+      </div>
+
+      <div class="col-sm-4 col-md-3">
+        <label class="form-label small fw-semibold text-dark mb-1">Hasta:</label>
+        <input
+          type="date"
+          class="form-control bg-white text-dark"
+          name="hasta"
+          [(ngModel)]="hasta"
+          [disabled]="loading || downloadingPdf"
+        />
+      </div>
+
+      <div class="col-sm-4 col-md-3">
+        <button
+          type="submit"
+          class="btn btn-outline-secondary w-100 fw-medium"
+          [disabled]="loading || downloadingPdf"
+        >
+          <i class="bi bi-search me-1"></i>
+          Consultar
+        </button>
+      </div>
+
+      <div class="col-md-3 text-md-end">
+        <div class="text-secondary small">Total del período</div>
+        <div class="fs-5 fw-bold text-dark">S/.{{ totalPeriodo | number:'1.2-2' }}</div>
+      </div>
+    </form>
+  </div>
+</div>
+
+@if (errorMessage) {
+  <div class="alert alert-danger py-2 px-3 small mb-3" role="alert">
+    <i class="bi bi-exclamation-octagon-fill text-danger me-1"></i>
+    <span class="text-danger fw-medium">{{ errorMessage }}</span>
+  </div>
+}
+
+@if (loading) {
+  <div class="text-center py-5 bg-white border rounded">
+    <div class="spinner-border text-primary" role="status"></div>
+    <p class="text-secondary mt-2 small">Consultando ventas...</p>
+  </div>
+} @else {
+  <div class="table-responsive bg-white border rounded">
+    <table class="table table-hover table-striped mb-0 align-middle">
+      <thead class="table-light">
+        <tr>
+          <th class="text-dark">Comprobante</th>
+          <th class="text-dark">Fecha y hora</th>
+          <th class="text-dark">Cliente</th>
+          <th class="text-dark">Total</th>
+          <th class="text-center text-dark">Acciones</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (venta of ventas; track venta.nroComprobante) {
+          <tr>
+            <td class="text-dark fw-semibold">{{ venta.nroComprobante }}</td>
+            <td class="text-dark">{{ venta.fecha | date:'dd/MM/yyyy HH:mm' }}</td>
+            <td class="text-dark">{{ venta.cliente }}</td>
+            <td class="text-dark fw-semibold">S/.{{ venta.total | number:'1.2-2' }}</td>
+            <td class="text-center">
+              <div class="d-inline-flex gap-2">
+                <button
+                  type="button"
+                  class="btn btn-sm btn-outline-secondary"
+                  (click)="verDetalle(venta)"
+                  title="Ver detalle"
+                >
+                  <i class="bi bi-eye"></i>
+                </button>
+                <button
+                  type="button"
+                  class="btn btn-sm btn-outline-secondary"
+                  (click)="descargarComprobante(venta)"
+                  title="Descargar comprobante PDF"
+                >
+                  <i class="bi bi-file-earmark-pdf"></i>
+                </button>
+              </div>
+            </td>
+          </tr>
+        } @empty {
+          <tr>
+            <td colspan="5" class="text-center text-secondary py-4">
+              No se registraron ventas en el rango seleccionado.
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+}
+
+<!-- Modal Detalle de Venta -->
+@if (ventaSeleccionada) {
+  <div class="modal fade show d-block" tabindex="-1" style="background-color: rgba(0, 0, 0, 0.45);">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+      <div class="modal-content bg-white text-dark border">
+        <div class="modal-header bg-white border-bottom">
+          <h5 class="modal-title fw-bold text-dark">
+            Detalle de Comprobante {{ ventaSeleccionada.nroComprobante }}
+          </h5>
+          <button type="button" class="btn-close" (click)="cerrarDetalle()"></button>
+        </div>
+
+        <div class="modal-body">
+          <div class="row g-2 mb-3 small">
+            <div class="col-sm-6">
+              <strong>Cliente:</strong> {{ ventaSeleccionada.cliente }}
+            </div>
+            <div class="col-sm-6 text-sm-end">
+              <strong>Fecha:</strong> {{ ventaSeleccionada.fecha | date:'dd/MM/yyyy HH:mm' }}
+            </div>
+          </div>
+
+          <div class="table-responsive border rounded">
+            <table class="table table-sm mb-0 align-middle">
+              <thead class="table-light">
+                <tr>
+                  <th class="text-dark">Producto</th>
+                  <th class="text-center text-dark">Cant.</th>
+                  <th class="text-end text-dark">P. Unit.</th>
+                  <th class="text-end text-dark">Subtotal</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (det of ventaSeleccionada.detalles || []; track $index) {
+                  <tr>
+                    <td class="text-dark">{{ det.producto?.nombre || 'Producto' }}</td>
+                    <td class="text-center text-dark">{{ det.cantidad }}</td>
+                    <td class="text-end text-dark">S/.{{ det.precioUnitario | number:'1.2-2' }}</td>
+                    <td class="text-end text-dark fw-semibold">S/.{{ det.subtotal | number:'1.2-2' }}</td>
+                  </tr>
+                } @empty {
+                  <tr>
+                    <td colspan="4" class="text-center text-secondary py-3">
+                      Sin detalles disponibles.
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+
+          <div class="d-flex justify-content-end mt-3">
+            <div class="fs-6 fw-bold text-dark">
+              Total: S/.{{ ventaSeleccionada.total | number:'1.2-2' }}
+            </div>
+          </div>
+        </div>
+
+        <div class="modal-footer bg-white border-top">
+          <button
+            type="button"
+            class="btn btn-outline-secondary"
+            (click)="descargarComprobante(ventaSeleccionada)"
+          >
+            <i class="bi bi-file-earmark-pdf me-1"></i>
+            Comprobante PDF
+          </button>
+          <button type="button" class="btn btn-primary fw-semibold" (click)="cerrarDetalle()">
+            Cerrar
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+}

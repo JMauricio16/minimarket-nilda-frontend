@@ -1,0 +1,288 @@
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4 w-100">
+  <div class="flex-grow-1" style="min-width: 220px; max-width: 500px">
+    <input
+      type="text"
+      class="form-control bg-white text-dark"
+      placeholder="Buscar por nombre o usuario"
+      [(ngModel)]="searchTerm"
+    />
+  </div>
+
+  <div class="d-flex flex-wrap align-items-center justify-content-md-end gap-2">
+    <div style="min-width: 150px">
+      <select class="form-select bg-white text-dark" [(ngModel)]="selectedRol">
+        <option value="">Todos los roles</option>
+        <option value="ADMIN">ADMIN</option>
+        <option value="VENDEDOR">VENDEDOR</option>
+      </select>
+    </div>
+
+    <button type="button" class="btn btn-primary fw-semibold px-3" (click)="abrirModalCrear()">
+      Nuevo Usuario
+    </button>
+  </div>
+</div>
+
+@if (successMessage) {
+  <div class="alert alert-success alert-dismissible fade show py-2 small" role="alert">
+    <i class="bi bi-check-circle-fill me-1"></i>
+    {{ successMessage }}
+    <button type="button" class="btn-close" (click)="successMessage = ''"></button>
+  </div>
+}
+
+@if (errorMessage) {
+  <div class="alert alert-danger py-2 px-3 small" role="alert">
+    <i class="bi bi-exclamation-triangle-fill text-danger me-1"></i>
+    <span class="text-danger fw-medium">{{ errorMessage }}</span>
+  </div>
+}
+
+@if (loading) {
+  <div class="text-center py-5">
+    <div class="spinner-border text-primary" role="status"></div>
+    <p class="text-secondary mt-2 small">Cargando usuarios...</p>
+  </div>
+} @else {
+  <div class="table-responsive bg-white border">
+    <table class="table table-hover table-striped mb-0 align-middle">
+      <thead class="table-light">
+        <tr>
+          <th class="text-dark">ID</th>
+          <th class="text-dark">Nombre</th>
+          <th class="text-dark">Usuario</th>
+          <th class="text-dark">Rol</th>
+          <th class="text-dark">Estado</th>
+          <th class="text-center text-dark">Acciones</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (user of usuariosFiltrados; track user.id) {
+          <tr>
+            <td class="text-dark fw-semibold">{{ user.id }}</td>
+            <td class="text-dark">{{ user.nombre }}</td>
+            <td class="text-dark">{{ user.username }}</td>
+            <td class="text-dark">{{ user.rol }}</td>
+            <td class="text-dark">
+              @if (user.activo) {
+                <span class="text-success fw-semibold">Activo</span>
+              } @else {
+                <span class="text-secondary">Inactivo</span>
+              }
+            </td>
+            <td class="text-center">
+              <div class="d-inline-flex gap-2">
+                <button
+                  type="button"
+                  class="btn btn-sm btn-outline-secondary border-0"
+                  (click)="abrirModalEditar(user)"
+                  title="Editar usuario"
+                >
+                  <i class="bi bi-pencil"></i>
+                </button>
+                <button
+                  type="button"
+                  class="btn btn-sm btn-outline-danger border-0"
+                  (click)="abrirModalEliminar(user)"
+                  title="Eliminar usuario"
+                >
+                  <i class="bi bi-trash"></i>
+                </button>
+              </div>
+            </td>
+          </tr>
+        } @empty {
+          <tr>
+            <td colspan="6" class="text-center text-secondary py-4">
+              No se encontraron usuarios.
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+}
+
+<!-- MODAL CREAR / EDITAR USUARIO -->
+@if (showFormModal) {
+  <div class="modal fade show d-block" tabindex="-1" style="background-color: rgba(0, 0, 0, 0.45)">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content bg-white text-dark border">
+        <div class="modal-header bg-white border-bottom">
+          <h5 class="modal-title fw-bold text-dark">
+            {{ isEditing ? 'Editar Usuario' : 'Nuevo Usuario' }}
+          </h5>
+          <button
+            type="button"
+            class="btn-close"
+            (click)="cerrarModalForm()"
+            [disabled]="saving"
+          ></button>
+        </div>
+
+        <form (ngSubmit)="guardarUsuario()">
+          <div class="modal-body">
+            @if (formError) {
+              <div class="alert alert-danger py-2 px-3 small mb-3" role="alert">
+                <i class="bi bi-exclamation-triangle-fill text-danger me-1"></i>
+                <span class="text-danger fw-medium">{{ formError }}</span>
+              </div>
+            }
+
+            <div class="mb-3">
+              <label class="form-label small fw-semibold text-dark mb-1">Nombre completo:</label>
+              <input
+                type="text"
+                class="form-control bg-white text-dark"
+                name="nombre"
+                [(ngModel)]="formData.nombre"
+                placeholder="Ej. María López"
+                required
+                [disabled]="saving"
+              />
+            </div>
+
+            <div class="mb-3">
+              <label class="form-label small fw-semibold text-dark mb-1">Usuario (username):</label>
+              <input
+                type="text"
+                class="form-control bg-white text-dark"
+                name="username"
+                [(ngModel)]="formData.username"
+                placeholder="Ej. mlopez"
+                required
+                [disabled]="saving"
+              />
+            </div>
+
+            <div class="mb-3">
+              <label class="form-label small fw-semibold text-dark mb-1">
+                {{ isEditing ? 'Nueva contraseña (opcional):' : 'Contraseña:' }}
+              </label>
+              <input
+                type="password"
+                class="form-control bg-white text-dark"
+                name="password"
+                [(ngModel)]="formData.password"
+                [required]="!isEditing"
+                [disabled]="saving"
+              />
+            </div>
+
+            <div class="row g-3">
+              <div class="col-sm-6">
+                <label class="form-label small fw-semibold text-dark mb-1">Rol:</label>
+                <select
+                  class="form-select bg-white text-dark"
+                  name="rol"
+                  [(ngModel)]="formData.rol"
+                  [disabled]="saving"
+                >
+                  <option value="VENDEDOR">VENDEDOR</option>
+                  <option value="ADMIN">ADMIN</option>
+                </select>
+              </div>
+
+              <div class="col-sm-6 d-flex align-items-end">
+                <div class="form-check mb-2">
+                  <input
+                    class="form-check-input"
+                    type="checkbox"
+                    id="usuarioActivo"
+                    name="activo"
+                    [(ngModel)]="formData.activo"
+                    [disabled]="saving"
+                  />
+                  <label class="form-check-label small text-dark" for="usuarioActivo">
+                    Usuario activo
+                  </label>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="modal-footer bg-white border-top">
+            <button
+              type="button"
+              class="btn btn-outline-secondary"
+              (click)="cerrarModalForm()"
+              [disabled]="saving"
+            >
+              Cancelar
+            </button>
+            <button type="submit" class="btn btn-primary fw-semibold" [disabled]="saving">
+              @if (saving) {
+                <span class="spinner-border spinner-border-sm me-1"></span>
+                Guardando...
+              } @else {
+                Guardar
+              }
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+}
+
+<!-- MODAL CONFIRMAR ELIMINACIÓN -->
+@if (showDeleteModal && usuarioAEliminar) {
+  <div class="modal fade show d-block" tabindex="-1" style="background-color: rgba(0, 0, 0, 0.45)">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content bg-white text-dark border">
+        <div class="modal-header bg-white border-bottom">
+          <h5 class="modal-title fw-bold text-danger">
+            <i class="bi bi-exclamation-triangle-fill me-1"></i>
+            Confirmar eliminación
+          </h5>
+          <button
+            type="button"
+            class="btn-close"
+            (click)="cerrarModalEliminar()"
+            [disabled]="deleting"
+          ></button>
+        </div>
+
+        <div class="modal-body">
+          @if (deleteError) {
+            <div class="alert alert-danger py-2 px-3 small mb-3" role="alert">
+              <i class="bi bi-exclamation-triangle-fill text-danger me-1"></i>
+              <span class="text-danger fw-medium">{{ deleteError }}</span>
+            </div>
+          }
+
+          <p class="mb-2">
+            ¿Deseas eliminar al usuario <strong>{{ usuarioAEliminar.nombre }}</strong> (@{{
+              usuarioAEliminar.username
+            }})?
+          </p>
+          <p class="text-secondary small mb-0">Esta acción no se puede deshacer.</p>
+        </div>
+
+        <div class="modal-footer bg-white border-top">
+          <button
+            type="button"
+            class="btn btn-outline-secondary"
+            (click)="cerrarModalEliminar()"
+            [disabled]="deleting"
+          >
+            Cancelar
+          </button>
+          <button
+            type="button"
+            class="btn btn-danger fw-semibold"
+            (click)="confirmarEliminar()"
+            [disabled]="deleting"
+          >
+            @if (deleting) {
+              <span class="spinner-border spinner-border-sm me-1"></span>
+              Eliminando...
+            } @else {
+              Eliminar
+            }
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+}

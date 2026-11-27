@@ -1,0 +1,113 @@
+<div class="d-flex justify-content-between align-items-center mb-4">
+  <button
+    type="button"
+    class="btn btn-outline-primary btn-sm px-3"
+    (click)="cargarResumen()"
+    [disabled]="loading"
+  >
+    <i class="bi bi-arrow-clockwise me-1"></i> Actualizar
+  </button>
+</div>
+
+@if (loading) {
+  <div class="text-center py-5">
+    <div class="spinner-border text-primary" role="status"></div>
+    <p class="text-secondary mt-2 small">Cargando datos...</p>
+  </div>
+} @else if (errorMessage) {
+  <div class="alert alert-danger d-flex align-items-center" role="alert">
+    <i class="bi bi-exclamation-octagon-fill text-danger me-2"></i>
+    <span class="text-danger fw-medium">{{ errorMessage }}</span>
+  </div>
+} @else {
+  <!-- 3 Tarjetas de resumen -->
+  <div class="row g-3 mb-4">
+    <div class="col-md-4">
+      <div class="card bg-white text-dark border h-100">
+        <div class="card-body d-flex justify-content-between align-items-center">
+          <div>
+            <div class="text-secondary small fw-medium mb-1">Ventas hoy</div>
+            <div class="fs-4 fw-bold text-dark">S/.{{ ventasHoy | number:'1.2-2' }}</div>
+          </div>
+          
+        </div>
+      </div>
+    </div>
+
+    <div class="col-md-4">
+      <div class="card bg-white text-dark border h-100">
+        <div class="card-body d-flex justify-content-between align-items-center">
+          <div>
+            <div class="text-secondary small fw-medium mb-1">Productos</div>
+            <div class="fs-4 fw-bold text-dark">{{ totalProductos }}</div>
+          </div>
+        
+        </div>
+      </div>
+    </div>
+
+    <div class="col-md-4">
+      <div class="card bg-white text-dark border h-100">
+        <div class="card-body d-flex justify-content-between align-items-center">
+          <div>
+            <div class="text-secondary small fw-medium mb-1">Stock Crítico</div>
+            <div class="fs-4 fw-bold text-danger">{{ cantidadStockCritico }}</div>
+          </div>
+          
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Fila inferior: Gráfico a la izquierda y Tabla a la derecha -->
+  <div class="row g-4 mt-1">
+    <div class="col-lg-6">
+      <div class="card bg-white text-dark border h-100">
+        <div class="card-header bg-white border-bottom pt-3 pb-2">
+          <h6 class="fw-bold text-dark mb-0">Venta de la semana</h6>
+        </div>
+        <div class="card-body" style="height: 300px;">
+          <canvas #ventasCanvas></canvas>
+        </div>
+      </div>
+    </div>
+
+    <div class="col-lg-6">
+      <div class="card bg-white text-dark border h-100">
+        <div class="card-header bg-white border-bottom pt-3 pb-2">
+          <h6 class="fw-bold text-dark mb-0">Productos con stock crítico</h6>
+        </div>
+        <div class="card-body">
+          <div class="table-responsive rounded border">
+            <table class="table table-hover mb-0 align-middle">
+              <thead >
+                <tr>
+                  <th class="text-dark">Producto</th>
+                  <th class="text-end text-dark">stock</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (prod of productosCriticos; track prod.nombre) {
+                  <tr>
+                    <td class="fw-medium text-dark">{{ prod.nombre }}</td>
+                    <td class="text-end">
+                      <span class="badge bg-danger-subtle text-danger border border-danger-subtle px-2 py-1">
+                        {{ prod.stock }}
+                      </span>
+                    </td>
+                  </tr>
+                } @empty {
+                  <tr>
+                    <td colspan="2" class="text-center text-secondary py-4 small">
+                      Sin productos en stock crítico
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+}
