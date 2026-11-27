@@ -27,11 +27,20 @@
       </select>
     </div>
 
-    <button type="button" class="btn btn-primary fw-semibold px-3" (click)="abrirModalCrear()">
-      Nuevo Producto
-    </button>
+    @if (isAdmin) {
+      <button type="button" class="btn btn-primary fw-semibold px-3" (click)="abrirModalCrear()">
+        Nuevo Producto
+      </button>
+    }
   </div>
 </div>
+
+@if (!isAdmin) {
+  <div class="alert alert-light border py-2 px-3 small text-secondary mb-3" role="status">
+    <i class="bi bi-info-circle me-1"></i>
+    Estás viendo el inventario en modo consulta (rol <strong>VENDEDOR</strong>). Solo los administradores pueden crear, editar, eliminar o agregar stock.
+  </div>
+}
 
 @if (successMessage) {
   <div class="alert alert-success alert-dismissible fade show py-2 small" role="alert">
@@ -65,9 +74,13 @@
           <th class="text-dark">Precio de compra</th>
           <th class="text-dark">Precio de venta</th>
           <th class="text-dark">Stock</th>
-          <th></th>
+          @if (isAdmin) {
+            <th></th>
+          }
           <th class="text-dark">Estado</th>
-          <th class="text-center text-dark">Acciones</th>
+          @if (isAdmin) {
+            <th class="text-center text-dark">Acciones</th>
+          }
         </tr>
       </thead>
       <tbody>
@@ -80,16 +93,18 @@
             <td class="text-dark">S/.{{ prod.precioCompra | number: '1.2-2' }}</td>
             <td class="text-dark">S/.{{ prod.precioVenta | number: '1.2-2' }}</td>
             <td class="text-dark">{{ prod.stock }} {{ prod.ud }}</td>
-            <td>
-              <button
-                type="button"
-                class="btn btn-sm btn-success border-0 px-3"
-                (click)="abrirModalStock(prod)"
-                title="Agregar stock"
-              >
-                Agregar Stock
-              </button>
-            </td>
+            @if (isAdmin) {
+              <td>
+                <button
+                  type="button"
+                  class="btn btn-sm btn-success border-0 px-3"
+                  (click)="abrirModalStock(prod)"
+                  title="Agregar stock"
+                >
+                  Agregar Stock
+                </button>
+              </td>
+            }
             <td class="text-dark">
               @if (prod.estado === 'Agotado') {
                 <span class="text-danger fw-semibold">{{ prod.estado }}</span>
@@ -97,30 +112,32 @@
                 <span>{{ prod.estado }}</span>
               }
             </td>
-            <td class="text-center">
-              <div class="d-inline-flex gap-2">
-                <button
-                  type="button"
-                  class="btn btn-sm btn-outline-secondary border-0"
-                  (click)="abrirModalEditar(prod)"
-                  title="Editar producto"
-                >
-                  <i class="bi bi-pencil"></i>
-                </button>
-                <button
-                  type="button"
-                  class="btn btn-sm btn-outline-danger border-0"
-                  (click)="abrirModalEliminar(prod)"
-                  title="Eliminar producto"
-                >
-                  <i class="bi bi-trash"></i>
-                </button>
-              </div>
-            </td>
+            @if (isAdmin) {
+              <td class="text-center">
+                <div class="d-inline-flex gap-2">
+                  <button
+                    type="button"
+                    class="btn btn-sm btn-outline-secondary border-0"
+                    (click)="abrirModalEditar(prod)"
+                    title="Editar producto"
+                  >
+                    <i class="bi bi-pencil"></i>
+                  </button>
+                  <button
+                    type="button"
+                    class="btn btn-sm btn-outline-danger border-0"
+                    (click)="abrirModalEliminar(prod)"
+                    title="Eliminar producto"
+                  >
+                    <i class="bi bi-trash"></i>
+                  </button>
+                </div>
+              </td>
+            }
           </tr>
         } @empty {
           <tr>
-            <td colspan="10" class="text-center text-secondary py-4">
+            <td [attr.colspan]="isAdmin ? 10 : 8" class="text-center text-secondary py-4">
               No se encontraron productos.
             </td>
           </tr>
@@ -249,7 +266,7 @@
                 <label class="form-label small fw-semibold text-dark mb-1">Stock inicial:</label>
                 <input
                   type="number"
-                  step="1"
+                  step="0.001"
                   min="0"
                   class="form-control bg-white text-dark"
                   name="stock"
@@ -340,8 +357,8 @@
               <label class="form-label small fw-semibold text-dark mb-1">Cantidad a agregar:</label>
               <input
                 type="number"
-                min="1"
-                step="1"
+                min="0.001"
+                step="0.001"
                 class="form-control bg-white text-dark"
                 name="cantidadStock"
                 [(ngModel)]="stockForm.cantidad"

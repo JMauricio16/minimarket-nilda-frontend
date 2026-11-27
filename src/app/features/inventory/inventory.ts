@@ -91,6 +91,23 @@ export class Inventory implements OnInit {
     motivo: 'Reposición de inventario'
   };
 
+  get isAdmin(): boolean {
+    const rolDirecto = localStorage.getItem('rol');
+    if (rolDirecto) {
+      return rolDirecto.trim().toUpperCase() === 'ADMIN';
+    }
+    try {
+      const userRaw = localStorage.getItem('user') || localStorage.getItem('usuario');
+      if (userRaw) {
+        const parsed = JSON.parse(userRaw);
+        return String(parsed?.rol || '').trim().toUpperCase() === 'ADMIN';
+      }
+    } catch {
+      return false;
+    }
+    return false;
+  }
+
   ngOnInit(): void {
     this.cargarCategorias();
     this.cargarUnidades();
@@ -160,9 +177,11 @@ export class Inventory implements OnInit {
       error: (err) => {
         this.loading = false;
         this.errorMessage =
-          err.error?.mensaje ||
-          err.error?.message ||
-          'No se pudo cargar la lista de productos desde el servidor.';
+          err.status === 403
+            ? 'No tienes permisos para consultar el inventario con tu rol actual.'
+            : err.error?.mensaje ||
+              err.error?.message ||
+              'No se pudo cargar la lista de productos desde el servidor.';
         this.cdr.detectChanges();
       }
     });
@@ -393,10 +412,15 @@ export class Inventory implements OnInit {
       },
       error: (err) => {
         this.saving = false;
-        this.formError =
-          err.error?.mensaje ||
-          err.error?.message ||
-          'No se pudo guardar el producto. Verifica los datos.';
+        if (err.status === 403) {
+          this.formError =
+            'No tienes permisos para guardar productos: tu rol actual (VENDEDOR) no está autorizado. Esta acción requiere rol ADMIN.';
+        } else {
+          this.formError =
+            err.error?.mensaje ||
+            err.error?.message ||
+            'No se pudo guardar el producto. Verifica los datos.';
+        }
         this.cdr.detectChanges();
       }
     });
@@ -454,10 +478,15 @@ export class Inventory implements OnInit {
         },
         error: (err) => {
           this.savingStock = false;
-          this.stockError =
-            err.error?.mensaje ||
-            err.error?.message ||
-            'No se pudo registrar la entrada de stock.';
+          if (err.status === 403) {
+            this.stockError =
+              'No tienes permisos para agregar stock: tu rol actual (VENDEDOR) no está autorizado. Esta acción requiere rol ADMIN.';
+          } else {
+            this.stockError =
+              err.error?.mensaje ||
+              err.error?.message ||
+              'No se pudo registrar la entrada de stock.';
+          }
           this.cdr.detectChanges();
         }
       });
@@ -500,10 +529,15 @@ export class Inventory implements OnInit {
       },
       error: (err) => {
         this.deleting = false;
-        this.deleteError =
-          err.error?.mensaje ||
-          err.error?.message ||
-          'No se pudo eliminar el producto. Es posible que tenga ventas o movimientos asociados.';
+        if (err.status === 403) {
+          this.deleteError =
+            'No tienes permisos para eliminar productos: tu rol actual (VENDEDOR) no está autorizado. Esta acción requiere rol ADMIN.';
+        } else {
+          this.deleteError =
+            err.error?.mensaje ||
+            err.error?.message ||
+            'No se pudo eliminar el producto. Es posible que tenga ventas o movimientos asociados.';
+        }
         this.cdr.detectChanges();
       }
     });
